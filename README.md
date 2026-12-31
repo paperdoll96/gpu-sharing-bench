@@ -8,6 +8,8 @@ GPU 한 장을 여러 컨테이너가 나눠 쓸 때, 기본 방식(time-slicing
 
 RTX A5000 한 장에서 조건마다 15초씩 3번 돌린 중앙값입니다. 전체 표는 [`docs/results/summary.md`](docs/results/summary.md), 원본은 [`docs/results/results.jsonl`](docs/results/results.jsonl)에 있습니다.
 
+![클라이언트 수별 처리량과 지연](docs/results/chart.png)
+
 **1. 작은 연산을 많이 보낼 때는 MPS가 약 21% 더 처리했습니다.** (요청 하나가 약 1ms, 쉬지 않고 보냄)
 
 | 클라이언트 | time-slicing (요청/초) | MPS (요청/초) | 차이 |
@@ -50,13 +52,23 @@ RTX A5000 한 장에서 조건마다 15초씩 3번 돌린 중앙값입니다. �
 
 클라이언트마다 컨테이너 하나, 모두 한 파드 안에서 같은 ResourceClaim으로 GPU 한 장을 함께 씁니다. MPS 조건에서는 데몬 컨테이너를 하나 더 두고 `emptyDir` 하나로 파이프 디렉터리를 함께 봅니다(`scripts/pod.sh`).
 
-```
-파드
-├─ mps   nvidia-cuda-mps-control -f      ← MPS 조건에서만
-├─ c0    client.py
-├─ c1    client.py
-└─ ...
-   공유: GPU 1장(ResourceClaim), /mps(emptyDir)
+```mermaid
+flowchart TB
+  subgraph POD["파드 하나"]
+    direction TB
+    MPS["mps 컨테이너<br/>nvidia-cuda-mps-control<br/>(MPS 조건에서만)"]
+    C0["c0<br/>client.py"]
+    C1["c1<br/>client.py"]
+    CN["... c7<br/>client.py"]
+    PIPE[("emptyDir /mps<br/>데몬과 통신하는 파이프")]
+    C0 --- PIPE
+    C1 --- PIPE
+    CN --- PIPE
+    PIPE --- MPS
+  end
+  GPU["GPU 1장<br/>ResourceClaim 하나를 모든 컨테이너가 함께 사용"]
+  MPS ==> GPU
+  C0 -. "time-slicing 조건에서는<br/>각자 직접" .-> GPU
 ```
 
 이 구성에서는 `/dev/shm`을 따로 공유하지 않아도 MPS가 동작했습니다.
@@ -86,6 +98,7 @@ kubectl -n lab apply -f gpu-claim.yaml
 ./scripts/run-one.sh mps 4 saturate      # 한 조건만
 ./scripts/run-all.sh                     # 전체 72회, 약 35분
 python3 scripts/summarize.py docs/results/results.jsonl
+python3 scripts/plot.py docs/results/results.jsonl docs/results/chart.png   # matplotlib 필요
 ./scripts/failure-modes.sh               # 고장 두 가지
 ```
 
