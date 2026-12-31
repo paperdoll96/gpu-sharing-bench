@@ -1,0 +1,18 @@
+##### A. 실행 중에 MPS 서버 프로세스를 죽인다
+-- 죽이기 전 GPU 프로세스: 1 nvidia-cuda-mps-server 2 python3
+-- 10초 뒤 컨테이너 상태
+c0	Error	exit=1
+c1	Error	exit=1
+mps	2026-12-31T01:20:30Z	exit=
+-- 클라이언트 c0 의 마지막 출력
+  File "cupy_backends/cuda/api/runtime.pyx", line 607, in cupy_backends.cuda.api.runtime.memcpyAsync
+  File "cupy_backends/cuda/api/runtime.pyx", line 146, in cupy_backends.cuda.api.runtime.check_status
+cupy_backends.cuda.api.runtime.CUDARuntimeError: cudaErrorMpsRpcFailure: the remote procedural call between the MPS server and the MPS client failed
+
+##### B. 데몬 없이 CUDA_MPS_PIPE_DIRECTORY 만 설정한다
+-- 25초 뒤 컨테이너 상태
+c0	2026-12-31T01:20:54Z	exit=
+mps	2026-12-31T01:20:54Z	exit=
+-- 클라이언트가 준비를 마쳤는가: 1 (1 이면 GPU 초기화와 워밍업을 끝낸 것)
+-- GPU 프로세스: 1 python3
+-- 클라이언트 c0 의 출력
